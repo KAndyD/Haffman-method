@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Huffman Code Lab</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <div class="header-copy">
+          <div class="header-topline">
+            <span class="header-badge">Теория информации</span>
+            <span class="header-kicker">Prefix Coding Workspace</span>
+          </div>
+          <h1>Huffman Code Lab</h1>
+          <p class="subtitle">Средство построения кодовых обозначений по методу Хаффмана</p>
+          <p class="header-description">
+            Введите распределение вероятностей, постройте оптимальный двоичный префиксный код,
+            оцените его метрики и проверьте кодирование сообщения на текущем дереве.
+          </p>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <aside class="card input-card" aria-label="Ввод алфавита и вероятностей">
+          <div class="input-scroll-content">
+            <div class="card-heading">
+              <div>
+                <h2>Алфавит и вероятности</h2>
+                <p>Каждая строка задает символ источника и вероятность его появления.</p>
+              </div>
+            </div>
+
+            <div class="preset-row">
+              <label class="field-label" for="presetSelect">Набор данных</label>
+              <div class="preset-controls">
+                <select id="presetSelect" aria-label="Выбор готового примера">
+                  <option value="simple">Простой: 0.4 / 0.3 / 0.2 / 0.1</option>
+                  <option value="uniform">Равномерное распределение</option>
+                  <option value="skewed">Неравномерное распределение</option>
+                </select>
+                <button id="loadPresetButton" class="button button-secondary" type="button">Загрузить</button>
+              </div>
+            </div>
+
+            <div class="input-hint">
+              Сумма вероятностей должна быть равна 1. Если введены веса, используйте нормализацию.
+            </div>
+
+            <div class="table-wrap input-table-wrap">
+              <table class="data-table input-table">
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Символ</th>
+                    <th>Вероятность</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="symbolsTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="sumStatus" class="sum-status warning" role="status" aria-live="polite">
+              <div class="sum-status-row">
+                <span id="sumStatusText">Сумма вероятностей: 0.000</span>
+                <strong id="sumStatusValue">0%</strong>
+              </div>
+              <div class="sum-meter" aria-hidden="true">
+                <span id="sumFill" class="sum-fill"></span>
+              </div>
+            </div>
+
+            <div class="button-grid">
+              <button id="addSymbolButton" class="button button-secondary" type="button">Добавить символ</button>
+              <button id="normalizeButton" class="button button-secondary" type="button">Нормализовать</button>
+              <button id="buildButton" class="button button-primary" type="button">Построить код</button>
+              <button id="clearButton" class="button button-danger" type="button">Очистить</button>
+            </div>
+
+            <div id="messageBox" class="message-box hidden" role="alert"></div>
+          </div>
+        </aside>
+
+        <section class="results-column">
+          <section class="metrics-grid" aria-label="Метрики кода">
+            <article class="metric-card">
+              <div>
+                <span class="metric-label">Энтропия</span>
+                <strong id="entropyMetric">—</strong>
+              </div>
+              <small><b>H</b> — информационный предел: сколько бит на символ нужно в идеале.</small>
+            </article>
+            <article class="metric-card">
+              <div>
+                <span class="metric-label">Средняя длина</span>
+                <strong id="averageLengthMetric">—</strong>
+              </div>
+              <small><b>L</b> — среднее число бит на символ в построенном коде.</small>
+            </article>
+            <article class="metric-card">
+              <div>
+                <span class="metric-label">Избыточность</span>
+                <strong id="redundancyMetric">—</strong>
+              </div>
+              <small><b>R = L − H</b> — насколько код длиннее теоретического минимума.</small>
+            </article>
+            <article class="metric-card">
+              <div>
+                <span class="metric-label">Эффективность</span>
+                <strong id="efficiencyMetric">—</strong>
+              </div>
+              <small><b>η = H / L</b> — насколько близко код подошел к пределу энтропии.</small>
+            </article>
+            <article class="metric-card">
+              <div>
+                <span class="metric-label">Префиксность</span>
+                <strong id="prefixMetric">—</strong>
+              </div>
+              <small>Ни один код не является началом другого, поэтому декодирование однозначно.</small>
+            </article>
+            <article class="metric-card">
+              <div>
+                <span class="metric-label">Сумма Крафта</span>
+                <strong id="kraftMetric">—</strong>
+              </div>
+              <small>Для двоичного префиксного кода должно выполняться условие <b>K ≤ 1</b>.</small>
+            </article>
+          </section>
+
+          <section class="card result-card">
+            <div class="card-heading result-heading">
+              <div>
+                <h2>Кодовые обозначения</h2>
+                <p>Итоговая таблица двоичного префиксного кода.</p>
+              </div>
+              <span id="resultBadge" class="result-badge muted">Ожидает расчета</span>
+            </div>
+
+            <div id="emptyState" class="empty-state">
+              <div class="empty-icon">01</div>
+              <h3>Код еще не построен</h3>
+              <p>Введите алфавит, проверьте сумму вероятностей и нажмите «Построить код».</p>
+            </div>
+
+            <div id="resultContent" class="hidden">
+              <div class="table-wrap">
+                <table class="data-table result-table">
+                  <thead>
+                    <tr>
+                      <th>Символ</th>
+                      <th>Вероятность</th>
+                      <th>Код</th>
+                      <th>Длина</th>
+                      <th>Вклад в L</th>
+                    </tr>
+                  </thead>
+                  <tbody id="resultTableBody"></tbody>
+                </table>
+              </div>
+
+              <div class="summary-strip">
+                <div>
+                  <span>Символов</span>
+                  <strong id="symbolsCountSummary">—</strong>
+                </div>
+                <div>
+                  <span>Самый короткий код</span>
+                  <strong id="shortestCodeSummary">—</strong>
+                </div>
+                <div>
+                  <span>Самый длинный код</span>
+                  <strong id="longestCodeSummary">—</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card guide-card">
+            <div class="card-heading compact-heading">
+              <div>
+                <h2>Как читать результат</h2>
+                <p>Короткая интерпретация построенного кода и метрик.</p>
+              </div>
+            </div>
+            <div class="guide-grid">
+              <article class="guide-item">
+                <span>01</span>
+                <div>
+                  <h3>Частые символы получают короткие коды</h3>
+                  <p>Метод Хаффмана уменьшает среднюю длину за счет более коротких обозначений для вероятных символов.</p>
+                </div>
+              </article>
+              <article class="guide-item">
+                <span>↳</span>
+                <div>
+                  <h3>Префиксность дает однозначное декодирование</h3>
+                  <p>При чтении битовой строки не нужны разделители: путь по дереву сам определяет конец символа.</p>
+                </div>
+              </article>
+              <article class="guide-item">
+                <span>H</span>
+                <div>
+                  <h3>Средняя длина должна быть близка к энтропии</h3>
+                  <p>Чем меньше разница между L и H, тем эффективнее построенный код.</p>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="card tree-card">
+            <div class="card-heading result-heading">
+              <div>
+                <h2>Дерево Хаффмана</h2>
+                <p>Левое ребро добавляет бит 0, правое ребро добавляет бит 1.</p>
+              </div>
+            </div>
+
+            <div id="treeEmptyState" class="empty-state compact">
+              <div class="empty-icon">T</div>
+              <h3>Дерево появится после расчета</h3>
+              <p>Постройте код, чтобы увидеть структуру префиксного дерева.</p>
+            </div>
+
+            <div id="treeViewport" class="tree-viewport hidden" aria-label="Визуализация дерева Хаффмана">
+              <svg id="treeSvg" class="tree-svg" role="img" aria-label="Дерево Хаффмана"></svg>
+            </div>
+          </section>
+
+          <section class="card steps-card">
+            <div class="card-heading result-heading">
+              <div>
+                <h2>Шаги построения</h2>
+                <p>На каждом шаге объединяются два узла с минимальными вероятностями.</p>
+              </div>
+            </div>
+
+            <div id="stepsEmptyState" class="empty-state compact">
+              <div class="empty-icon">Σ</div>
+              <h3>Шаги еще не рассчитаны</h3>
+              <p>После построения кода здесь появится история объединений.</p>
+            </div>
+
+            <ol id="stepsList" class="steps-list hidden"></ol>
+          </section>
+
+          <section class="card codec-card">
+            <div class="card-heading result-heading">
+              <div>
+                <h2>Кодирование сообщения</h2>
+                <p>Проверьте построенный код на исходном сообщении и обратном декодировании.</p>
+              </div>
+            </div>
+
+            <div class="codec-grid">
+              <div class="codec-panel">
+                <h3 class="codec-panel-title">Кодирование</h3>
+                <label class="field-label" for="sourceMessageInput">Исходное сообщение</label>
+                <textarea id="sourceMessageInput" class="codec-textarea" rows="4" placeholder="Например: ABACABAD"></textarea>
+                <button id="encodeButton" class="button button-primary" type="button">Закодировать</button>
+
+                <div class="codec-output-block">
+                  <span>Закодированная строка</span>
+                  <pre id="encodedOutput" class="binary-output">—</pre>
+                </div>
+              </div>
+
+              <div class="codec-panel">
+                <h3 class="codec-panel-title">Декодирование</h3>
+                <label class="field-label" for="encodedInput">Бинарная строка</label>
+                <textarea id="encodedInput" class="codec-textarea binary-input" rows="4" placeholder="Например: 0100111"></textarea>
+                <button id="decodeButton" class="button button-secondary" type="button">Декодировать</button>
+
+                <div class="codec-output-block">
+                  <span>Восстановленное сообщение</span>
+                  <pre id="decodedOutput" class="text-output">—</pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="codecMessageBox" class="message-box hidden" role="alert"></div>
+
+            <div id="comparisonPanel" class="comparison-panel hidden" aria-live="polite">
+              <div class="comparison-item">
+                <span>Исходное сообщение</span>
+                <strong id="comparisonSource">—</strong>
+              </div>
+              <div class="comparison-item">
+                <span>Закодированная строка</span>
+                <strong id="comparisonEncoded">—</strong>
+              </div>
+              <div class="comparison-item">
+                <span>Декодированное сообщение</span>
+                <strong id="comparisonDecoded">—</strong>
+              </div>
+              <div id="comparisonStatus" class="comparison-status">—</div>
+            </div>
+          </section>
+        </section>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
